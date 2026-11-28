@@ -10,6 +10,9 @@ Type=simple
 User=kryno
 Group=kryno
 Environment=NODE_EXTRA_CA_CERTS=/etc/kryno/supabase-ca.crt
+Environment=DATABASE_POOL_MAX=4
+# Render remains cleanup owner until an explicitly coordinated handoff.
+Environment=COUPLE_CLEANUP_ENABLED=false
 WorkingDirectory=/opt/kryno/current/backend
 ExecStart=/usr/local/bin/node --max-old-space-size=384 /usr/local/lib/kryno/launch.mjs
 Restart=always

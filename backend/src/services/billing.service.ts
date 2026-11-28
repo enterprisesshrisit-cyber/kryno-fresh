@@ -13,6 +13,7 @@ type RevenueCatEvent = {
   expiration_at_ms?: number | null;
   original_transaction_id?: string;
   transaction_id?: string;
+  event_timestamp_ms?: number;
 };
 
 type RevenueCatWebhookPayload = {
@@ -52,14 +53,15 @@ function subscriptionStatus(event: RevenueCatEvent) {
 }
 
 function eventId(event: RevenueCatEvent) {
-  return event.id || event.transaction_id || `${event.app_user_id ?? 'unknown'}:${event.type ?? 'UNKNOWN'}:${Date.now()}`;
+  return event.id!;
 }
 
 export class BillingService {
   async processRevenueCatWebhook(payload: unknown) {
     const webhookPayload = payload as RevenueCatWebhookPayload;
     const event = webhookPayload.event;
-    if (!event?.app_user_id || !event.type) {
+    if (!event?.app_user_id || !event.type || !event.id?.trim() ||
+        !Number.isSafeInteger(event.event_timestamp_ms) || event.event_timestamp_ms! <= 0) {
       throw new AppError(400, 'Invalid RevenueCat webhook payload.', 'INVALID_REVENUECAT_WEBHOOK');
     }
 
@@ -70,14 +72,24 @@ export class BillingService {
     const expiresAt = toDateFromMs(event.expiration_at_ms);
 
     return withTransaction(async (client) => {
-      await client.query(
+      const inserted = await client.query(
         `
           insert into billing_webhook_events (id, provider, event_type, app_user_id, payload)
           values ($1, 'revenuecat', $2, $3, $4::jsonb)
           on conflict (id) do nothing
+          returning id
         `,
         [id, event.type, appUserId, JSON.stringify(webhookPayload)]
       );
+
+      if (inserted.rowCount === 0) {
+        const prior = await client.query<{ processed_at: string | null }>(
+          'select processed_at from billing_webhook_events where id = $1 for update', [id]
+        );
+        if (prior.rows[0]?.processed_at) {
+          return { accepted: true, processed: false, reason: 'duplicate_event' };
+        }
+      }
 
       const userResult = await client.query<{ id: string }>(
         `
@@ -85,6 +97,7 @@ export class BillingService {
           from users
           where id::text = $1
           limit 1
+          for update
         `,
         [appUserId]
       );
@@ -105,6 +118,19 @@ export class BillingService {
           processed: false,
           reason: 'unknown_app_user_id'
         };
+      }
+
+      // Serialize distinct events for one user, then compare their source times.
+      // This prevents a delayed older event from replacing a newer entitlement.
+      const latest = await client.query<{ event_timestamp_ms: unknown }>(
+        `select e.payload->'event'->>'event_timestamp_ms' as event_timestamp_ms
+         from user_subscriptions s join billing_webhook_events e on e.id = s.latest_event_id
+         where s.user_id = $1`, [user.id]
+      );
+      const previousTime = Number(latest.rows[0]?.event_timestamp_ms);
+      if (Number.isFinite(previousTime) && previousTime > event.event_timestamp_ms!) {
+        await client.query('update billing_webhook_events set processed_at = now(), processing_error = null where id = $1', [id]);
+        return { accepted: true, processed: false, reason: 'stale_event' };
       }
 
       await client.query(

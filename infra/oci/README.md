@@ -1,5 +1,7 @@
 # KRYNO on OCI Always Free
 
+**Latest decision: production cutover NO-GO.** Read [the migration review](MIGRATION-REVIEW.md) for current evidence, blockers and prepared runtime fixes. The existing API release is unchanged.
+
 The backend is live at `https://api.kryno.in`. OCI's Mumbai home region had no A1 capacity when provisioning 2 OCPUs / 12 GB RAM on 2026-11-28. The deployed fallback is an Always Free `VM.Standard.E2.1.Micro`, Ubuntu 24.04 Minimal x86_64, 1 GB RAM, approximately 47 GB boot volume and 2 GB swap. No account upgrade, trial-only resource, load balancer, NAT gateway, paid monitoring or additional paid storage was created. Keep the account on Free Tier and allocations within its Always Free limits.
 
 ## Runtime and deployment
@@ -10,7 +12,7 @@ The backend is live at `https://api.kryno.in`. OCI's Mumbai home region had no A
 - OCI security list allows SSH from the administrator's current IPv4 `/32`, plus public TCP 80/443. Update the OCI SSH rule after an ISP IP change. Linux permits key-based SSH; its firewall deliberately does not repeat the changing source-IP filter. Root/password SSH logins are disabled.
 - Cloudflare Free proxies the `api` A record to the instance. A Configuration Rule matching `(http.host eq "api.kryno.in")` sets SSL to **Strict**, without changing the apex website's encryption mode. Caddy trusts visitor IP headers only from official Cloudflare ranges.
 - GitHub `main` is polled every two minutes. Builds use the public repository and require no GitHub token or paid runner. Releases are root-owned under `/opt/kryno/releases/<sha>`, selected through `/opt/kryno/current`.
-- Deployments run the repository's existing migrations, restart the API and check readiness. App rollback restores the previous release on failure; database migrations are not automatically reversed. Review migrations before merging to `main`.
+- Deployments require a root-owned approved revision, reject database/runner changes, test a bounded candidate build and atomically promote only complete artifacts. Automatic deployments never run database migrations. Failed activation restores and checks the previous release. Schema changes require separate approval.
 - The same published commit as Render, `43f2d13df0232dddbaa9d68b0d586718193a77ea`, was deployed. Changes from unpublished checkouts were excluded.
 
 ## Secrets and database TLS
@@ -37,10 +39,11 @@ Provision only a shape/boot volume visibly eligible for Always Free in the accou
    sudo install -o root -g root -m 755 /home/ubuntu/oci-deployment/deploy.sh /usr/local/sbin/kryno-deploy
    sudo install -o root -g root -m 755 /home/ubuntu/oci-deployment/watchdog.sh /usr/local/sbin/kryno-monitor
    sudo systemctl daemon-reload
-   sudo systemctl start kryno-deploy
+   # First release installation/bootstrap and any schema work require a separate
+   # reviewed step. Never use the general migration runner during this review.
    ```
 
-4. Point the API hostname at the VM, run `sudo bash /home/ubuntu/oci-deployment/enable-services.sh api.kryno.in`, verify the origin certificate, then enable Cloudflare proxying with the hostname-specific Strict TLS rule.
+4. After installing the reviewed initial release, write its full SHA to root-owned mode-600 `/etc/kryno/approved-revision`. Point the API hostname at the VM, run `sudo bash /home/ubuntu/oci-deployment/enable-services.sh api.kryno.in`, verify the origin certificate, then enable Cloudflare proxying with the hostname-specific Strict TLS rule. Apply `restrict-origin.sh` to restrict Linux web ingress to Cloudflare.
 5. Confirm the checks below, reboot normally, then verify SSH, HTTPS and all timers again.
 
 ## Operation

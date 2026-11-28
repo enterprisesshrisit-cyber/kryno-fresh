@@ -4,6 +4,8 @@ HOSTNAME=${1:?Pass the API DNS hostname}
 [[ "$HOSTNAME" =~ ^[A-Za-z0-9.-]+$ ]] || exit 2
 base=/home/ubuntu/oci-deployment
 install -m 755 "$base/deploy.sh" /usr/local/sbin/kryno-deploy
+install -d -o root -g root -m 755 /usr/local/lib/kryno
+install -m 644 "$base/release-switch.sh" /usr/local/lib/kryno/release-switch.sh
 sed "s/API_HOSTNAME/$HOSTNAME/g" "$base/Caddyfile" >/etc/caddy/Caddyfile
 caddy fmt --overwrite /etc/caddy/Caddyfile
 install -d -o caddy -g caddy -m 750 /var/log/caddy
