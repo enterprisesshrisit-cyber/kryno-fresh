@@ -10,6 +10,8 @@ The running OCI API uses the root-protected JSON loaded by `launch.mjs`; its mod
 
 The role is too privileged for a public API. Plan a separate least-privilege runtime role and migration role, rehearse grants against the full application contract and rotate through a controlled release. Do not revoke privileges opportunistically on the running service.
 
+Supabase health advisors returned no current notices. Security advisors returned seven mutable-function-search-path warnings and eleven informational RLS-without-policy notices. The seven functions were verified as invoker trigger functions, not SECURITY DEFINER functions; this receipt does not establish a public privilege-escalation path. Fixed function search paths require a separate reviewed schema change. RLS with no policy denies ordinary client access by default and must be assessed against the backend-only contract, rather than automatically adding broad client policies. [Search-path remediation](https://supabase.com/docs/guides/database/database-linter?lint=0011_function_search_path_mutable), [RLS notice](https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy).
+
 ## Deployment safeguards
 
 The server's polling pipeline was hardened without rebuilding/restarting the API. A root-owned mode-600 `/etc/kryno/approved-revision` now pins the existing revision. A different GitHub main SHA is held until explicitly approved. Database directory/migration-runner changes are always held for separate review. Automatic application deployment no longer invokes the general migration runner.
