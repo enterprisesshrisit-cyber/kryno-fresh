@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { keysService } from '../services/keys.service.js';
 
 export const uploadBundleSchema = z.object({
+  publicationVersion: z.literal(1).optional(),
   registrationId: z.number().int().positive(),
   identityPublicKey: z.string().min(16),
   signedPrekey: z.object({
@@ -27,15 +28,14 @@ const fetchBundleParamsSchema = z.object({
 export async function uploadBundleController(request: FastifyRequest, reply: FastifyReply) {
   const body = uploadBundleSchema.parse(request.body);
   const result = await keysService.uploadBundle({
-    userId: request.auth.userId,
-    sessionId: request.auth.sessionId,
+    auth: request.auth,
     registrationId: body.registrationId,
     identityPublicKey: body.identityPublicKey,
     signedPrekey: body.signedPrekey,
     oneTimePrekeys: body.oneTimePrekeys
   });
 
-  return reply.code(200).send(result);
+  return reply.code(200).send(body.publicationVersion === 1 ? { ...result, publicationVersion: 1 } : result);
 }
 
 export async function fetchRecipientBundlesController(request: FastifyRequest, reply: FastifyReply) {
