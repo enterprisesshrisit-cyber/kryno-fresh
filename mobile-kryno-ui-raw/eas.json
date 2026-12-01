@@ -6,7 +6,22 @@
     "preview": {
       "distribution": "internal"
     },
-    "production": {}
+    "production": {
+      "env": {
+        "EXPO_PUBLIC_KRYNO_API_URL": "https://api.kryno.in",
+        "EXPO_PUBLIC_KRYNO_BACKEND_URL": "https://api.kryno.in",
+        "EXPO_PUBLIC_BACKEND_URL": "https://api.kryno.in"
+      }
+    },
+    "oci-migration-qa": {
+      "distribution": "internal",
+      "android": { "buildType": "apk" },
+      "env": {
+        "EXPO_PUBLIC_KRYNO_API_URL": "https://api.kryno.in",
+        "EXPO_PUBLIC_KRYNO_BACKEND_URL": "https://api.kryno.in",
+        "EXPO_PUBLIC_BACKEND_URL": "https://api.kryno.in"
+      }
+    }
   },
   "submit": {
     "production": {}

@@ -1,0 +1,6 @@
+[Unit]
+Description=Kryno local liveness and disk monitoring
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/kryno-monitor

@@ -22,6 +22,9 @@ async function ensureSchema() {
 async function start() {
   try {
     await ensureSchema();
+    // Pay the TLS/authentication cost before accepting traffic. Pool min=1
+    // retains this warmed connection; readiness keeps its existing 3s bound.
+    await pool.query('select 1');
     await app.listen({
       port: env.PORT,
       host: env.HOST

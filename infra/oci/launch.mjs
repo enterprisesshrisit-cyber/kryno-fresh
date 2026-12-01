@@ -1,0 +1,11 @@
+import { readFileSync } from 'node:fs';
+const values = JSON.parse(readFileSync('/etc/kryno/environment.json', 'utf8'));
+for (const [key, value] of Object.entries(values)) process.env[key] = String(value);
+process.env.HOST = '127.0.0.1';
+process.env.PORT = '8080';
+process.env.NODE_ENV = 'production';
+process.env.ATTACHMENT_STORAGE_DIR = '/var/lib/kryno/storage/attachments';
+process.env.SOCIAL_MEDIA_STORAGE_DIR = '/var/lib/kryno/storage/social';
+if (!process.env.APP_BASE_URL?.startsWith('https://')) throw Error('HTTPS base URL required');
+const entry = process.argv[2] === 'migrate' ? 'db/migrate.js' : 'server.js';
+await import(`/opt/kryno/current/backend/dist/${entry}`);

@@ -15,6 +15,8 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(8080),
   HOST: z.string().default('0.0.0.0'),
   DATABASE_URL: z.string().min(1),
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(20).default(20),
+  COUPLE_CLEANUP_ENABLED: z.enum(['true', 'false']).default('true').transform(value => value === 'true'),
   DATABASE_SSL: z
     .string()
     .transform((value) => value === 'true')

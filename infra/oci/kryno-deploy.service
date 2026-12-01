@@ -1,0 +1,10 @@
+[Unit]
+Description=Deploy Kryno main from GitHub
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/kryno-deploy
+TimeoutStartSec=30min
+Nice=10

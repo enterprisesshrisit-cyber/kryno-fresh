@@ -1,0 +1,17 @@
+[Unit]
+Description=Kryno database migrations
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=kryno
+Group=kryno
+Environment=NODE_EXTRA_CA_CERTS=/etc/kryno/supabase-ca.crt
+WorkingDirectory=/opt/kryno/current/backend
+ExecStart=/usr/local/bin/node --max-old-space-size=384 /usr/local/lib/kryno/launch.mjs migrate
+TimeoutStartSec=180
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/kryno

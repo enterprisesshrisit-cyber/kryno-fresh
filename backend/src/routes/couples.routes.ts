@@ -8,6 +8,7 @@ import { isSignalCiphertextEnvelope } from '../utils/signal-message.js';
 import { pool } from '../db/pool.js';
 import { AppError } from '../utils/errors.js';
 import { pushService } from '../services/push.service.js';
+import { env } from '../config/env.js';
 
 export const coupleEventSchema = z.object({
   coupleId: z.uuid(), messageId: z.uuid(), recipientDeviceSessionId: z.uuid(),
@@ -23,6 +24,7 @@ export async function couplesRoutes(app: FastifyInstance) {
   let sweeping = false;
   let timer: ReturnType<typeof setInterval> | undefined;
   app.addHook('onReady', async () => {
+    if (!env.COUPLE_CLEANUP_ENABLED) return;
     timer = setInterval(() => {
       if (sweeping) return;
       sweeping = true;
